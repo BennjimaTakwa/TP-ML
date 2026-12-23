@@ -99,3 +99,13 @@ The GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push to `
 
 1. `tests` installs the dependencies, trains the model, runs pytest and uploads `model/` as an artifact.
 2. `image` starts only if `tests` passed, builds the image and, on `develop` only, pushes it to `ghcr.io/bennjimatakwa/churn-api` with the `latest` and commit SHA tags.
+
+Jenkins runs the same pipeline from the `Jenkinsfile`: Install, Train, Tests (with a JUnit report), Docker image, then Publish to GHCR on `develop` only, tagged `jenkins-<build number>`.
+
+```powershell
+cd jenkins
+docker compose up -d --build
+docker compose exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
+```
+
+The image bundles Python, the Docker CLI and the plugins listed in `jenkins/plugins.txt`, and builds images through the host's Docker socket. The multibranch job `churn-api` reads the repository with the `github-pat` credential (username + token with `repo` and `write:packages`) and filters branches with `develop tp*`. A GitHub webhook on `https://<ngrok-url>/github-webhook/`, exposed with `ngrok http 8080`, starts a build on every push.
