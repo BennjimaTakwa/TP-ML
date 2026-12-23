@@ -1,3 +1,4 @@
+import os
 from typing import Literal
 
 import mlflow
@@ -6,8 +7,12 @@ import pandas as pd
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-mlflow.set_tracking_uri("sqlite:///mlflow.db")
-model = mlflow.sklearn.load_model("models:/churn-model@champion")
+TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db")
+MODEL_URI = os.getenv("MODEL_URI", "models:/churn-model@champion")
+
+mlflow.set_tracking_uri(TRACKING_URI)
+model = mlflow.sklearn.load_model(MODEL_URI)
+print(f"Model loaded from: {MODEL_URI}", flush=True)
 
 app = FastAPI(title="Churn API")
 
