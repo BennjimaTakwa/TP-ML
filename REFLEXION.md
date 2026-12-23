@@ -73,3 +73,35 @@ The container only ships the Docker client; the socket lets it drive the engine 
 
 **9. Two differences between GitHub Actions and Jenkins?**
 Actions runs on runners provided by GitHub with nothing to install, while Jenkins is a server I host and maintain. Actions triggers natively on a push, while Jenkins needs a reachable URL for the webhook (ngrok here). The pipelines are also written differently: YAML for Actions, a Groovy `Jenkinsfile` for Jenkins.
+
+## Lab 7 — Kubernetes
+
+**1. What is the difference between a Pod and a Deployment?**
+A Pod is the running unit: one or more containers sharing an IP address. A Deployment is a controller that creates Pods from a template through a ReplicaSet, keeps the requested number alive and manages updates. The standalone `churn-pod` was gone for good once deleted, while a Pod deleted from the Deployment was replaced within a second.
+
+**2. Readiness probe vs liveness probe?**
+Readiness decides whether a Pod receives traffic: when it fails, the Pod is taken out of the Service but not restarted. With the probe pointed at `/sante`, the new Pod stayed `Running` but `0/1`, with `Readiness probe failed: HTTP probe failed with statuscode: 404`. Liveness decides whether the container is still alive: after several failures in a row the kubelet restarts it.
+
+**3. Why a Service when each Pod already has an IP?**
+Pod IPs change every time a Pod is recreated, and there are several of them. The Service gives one stable address and DNS name and spreads requests over the ready Pods: my 20 requests were split 10/10 between the two replicas.
+
+**4. How does the Service find its Pods?**
+Through its selector: it keeps the Pods labelled `app: churn-api` whose readiness probe passes, as shown in the EndpointSlice. If the selector matches nothing, the Service has no endpoint and every request fails.
+
+**5. Does changing `MODEL_URI` in the ConfigMap affect running Pods?**
+No. Environment variables are read when the container starts, so the running Pods kept the old value after `kubectl apply`. A `kubectl rollout restart` was needed; with `missing_model` the new Pod went into `CrashLoopBackOff` (`No such artifact: 'missing_model'`) while the old ones kept serving.
+
+**6. What does `maxUnavailable: 0` guarantee?**
+The number of ready Pods never drops below the number of replicas: an old Pod is stopped only once a new one is ready. With `churn-api:9.9` the new Pod stayed in `ImagePullBackOff`, so no old Pod was touched, the API kept answering (20/20 requests OK) and `kubectl rollout undo` cancelled the update. Measured from inside the cluster, a full rolling restart under load answered 120 requests out of 120, helped by the `preStop` pause that lets a terminating Pod leave the Service before it stops.
+
+**7. After a rollout undo, which file must be checked?**
+`k8s/deployment.yaml`. `rollout undo` only changes the cluster (kubectl even warns that the last-applied configuration is not updated). If the file still held the bad value, the next `kubectl apply` would redeploy it. The file in Git stays the reference.
+
+**8. `kubectl scale --replicas=4`, then `kubectl apply -f k8s/`: how many Pods?**
+Two. `scale` only changed the cluster, the file still says `replicas: 2`, and `apply` brought the cluster back in line with it. To keep four, edit the file and commit it.
+
+**9. Three things Kubernetes adds compared with Docker Compose?**
+Several replicas behind one address with load balancing; automatic replacement of a failed or deleted Pod; rolling updates without downtime and one-command rollback. Health probes, resource limits and scheduling across several nodes come on top.
+
+**10. requests vs limits?**
+`requests` is what the scheduler reserves to place the Pod (100m CPU, 256Mi here); `limits` is the ceiling (500m, 1Gi). A container above its memory limit is OOMKilled and restarted; above its CPU limit it is only throttled.
