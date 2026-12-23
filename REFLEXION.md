@@ -21,3 +21,26 @@ Through the API (`app.py`). Any application sends a `POST /predict` request with
 
 **3. What happens when we change champion?**
 We move the alias to the new version and restart the API, which loads the champion at startup. Neither the API code nor the client applications change, because they only refer to `@champion` and `/predict`.
+
+## Lab 5 — Docker and Docker Compose
+
+**1. What is the difference between an image and a container?**
+The image is a read-only template: base system, Python, libraries, `app.py` and the model. A container is a running instance of that image. Several containers can start from the same image, and deleting a container leaves the image untouched.
+
+**2. Why install the libraries before copying `app.py`?**
+Each Dockerfile instruction is a cached layer. Libraries rarely change while the code changes all the time, so installing them first means a code change only rebuilds the last layers. A rebuild goes from minutes to a couple of seconds.
+
+**3. What happens without `-p` in `docker run`?**
+The API runs inside the container but no port of my machine is linked to it, so `localhost:8000` refuses the connection even though `docker logs` shows a healthy server.
+
+**4. Why `http://mlflow:5000` and not `localhost:5000` under Compose?**
+Inside a container, `localhost` is the container itself. Compose creates a private network where every service is reachable by its name, so the API reaches the server through `mlflow`. MLflow has to accept that host name, which is why `--allowed-hosts` is set.
+
+**5. `docker compose down` vs `docker compose down -v`?**
+`down` removes the containers and the network but keeps the volumes, so the runs and the registered champion are still there at the next `up`. `down -v` also deletes `mlflow-data`, and the model has to be registered again.
+
+**6. Why is the Dockerfile in Git but not the model?**
+The Dockerfile is a few lines of source that diff well. The model is a generated binary that `export_model.py` can rebuild at any time and that is already versioned by the MLflow registry.
+
+**7. Why work on `tp5-docker-compose` instead of `develop`?**
+`develop` must always work. The lab branch holds the trial and error, and it is merged only once the lab is validated, which also keeps one readable branch per lab.
