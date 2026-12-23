@@ -44,3 +44,32 @@ The Dockerfile is a few lines of source that diff well. The model is a generated
 
 **7. Why work on `tp5-docker-compose` instead of `develop`?**
 `develop` must always work. The lab branch holds the trial and error, and it is merged only once the lab is validated, which also keeps one readable branch per lab.
+
+## Lab 6 — CI/CD with GitHub Actions and Jenkins
+
+**1. What is the difference between CI and CD?**
+CI checks every change automatically: install, train, test, build. CD goes one step further and produces the deliverable on its own, here the `churn-api` image published to GHCR. CI answers "does it work?", CD answers "what do we ship?".
+
+**2. Why does the pipeline train the model instead of fetching it from Git?**
+`model/` is ignored by Git and a runner only receives what is in the repository. Retraining with `random_state=42` gives the same model on every run and proves the project rebuilds from scratch.
+
+**3. What is `needs: tests` for?**
+It orders the jobs: `image` starts only when `tests` is green, so a failing test never produces an image.
+
+**4. Why publish only from `develop`?**
+`develop` holds validated work. Lab branches still test and build the image, but publishing from them would fill the registry with throwaway images and could overwrite `latest` with unfinished code.
+
+**5. Why can't GitHub call `http://localhost:8080`, and what does ngrok do?**
+For GitHub, `localhost` is GitHub's own machine, and my PC has no public address. ngrok opens an outgoing tunnel and hands out a public HTTPS URL that forwards to port 8080.
+
+**6. What is a webhook, and why is it better than polling?**
+An HTTP POST that GitHub sends to a URL when an event happens, here a push. Jenkins reacts within seconds instead of checking every few minutes, and nothing runs when nothing changed.
+
+**7. Why is the GitHub token stored in Jenkins Credentials?**
+The Jenkinsfile is versioned and the repository is public: a token written in it would be readable by anyone and would stay in the history. Credentials keeps it encrypted, injects it only in the stage that needs it and masks it in the logs.
+
+**8. Why mount the Docker socket in the Jenkins container, and what is the risk?**
+The container only ships the Docker client; the socket lets it drive the engine of my machine to build images. The flip side is that any pipeline gets full control of Docker on the host, which is only acceptable on a personal machine running my own repository.
+
+**9. Two differences between GitHub Actions and Jenkins?**
+Actions runs on runners provided by GitHub with nothing to install, while Jenkins is a server I host and maintain. Actions triggers natively on a push, while Jenkins needs a reachable URL for the webhook (ngrok here). The pipelines are also written differently: YAML for Actions, a Groovy `Jenkinsfile` for Jenkins.
